@@ -27,6 +27,7 @@ class Player {
     this.target = null;
     this.facing = 'right';
     this.moved = false;
+    this.omnivore = false;
     this.animTime = 0;
     this.energy = Math.min(CONFIG.energy.start, this.capacity);
   }
@@ -99,7 +100,7 @@ class Player {
 
   /* Energy drain per second (Design Doc Section 4). */
   drainRate() {
-    const base = this.species.drain;
+    const base = this.species.drain + (this.omnivore ? CONFIG.omnivore.extraDrain : 0);
     return this.moved ? base : base * CONFIG.energy.restDrainFactor;
   }
 

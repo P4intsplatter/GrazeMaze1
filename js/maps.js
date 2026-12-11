@@ -1,6 +1,7 @@
 /* grazemaze/js/maps.js
    Legend:  #  wall        .  plant pellet      (space)  empty floor
-            P  player start        n  ghost nest floor (no pellets; used from Milestone 2)
+            P  player start        n  ghost nest floor (no pellets)
+            i  insects (5 s)       e  eggs (8 s)        c  carrion (10 s)
    Each map is 19 columns x 15 rows. */
 const MAP_DEFS = [
   {
@@ -9,7 +10,7 @@ const MAP_DEFS = [
     light: 'sunny',   // sunny | partial | deep (used from Milestone 3)
     rows: [
       '###################',
-      '#........#........#',
+      '#i.......#.......i#',
       '#.##.###.#.###.##.#',
       '#.................#',
       '#.##.#.#####.#.##.#',
@@ -21,7 +22,7 @@ const MAP_DEFS = [
       '#.##.#.#####.#.##.#',
       '#........P........#',
       '#.##.###.#.###.##.#',
-      '#........#........#',
+      '#i.......#.......i#',
       '###################'
     ]
   }
@@ -40,6 +41,9 @@ function parseMap(def) {
   const walls = [];
   const pellets = [];   // pellets[row][col] = variant index (0-2) or -1
   const light = [];
+  const protein = [];   // protein[row][col] = 'insects' | 'eggs' | 'carrion' | null
+  const nest = [];      // nest tiles, row-major
+  const PROTEIN_KEYS = { i: 'insects', e: 'eggs', c: 'carrion' };
   let start = null;
   let pelletCount = 0;
 
@@ -47,7 +51,7 @@ function parseMap(def) {
     if (def.rows[r].length !== cols) {
       throw new Error('Map "' + def.id + '" row ' + r + ' has length ' + def.rows[r].length + ', expected ' + cols);
     }
-    walls.push([]); pellets.push([]); light.push([]);
+    walls.push([]); pellets.push([]); light.push([]); protein.push([]);
     for (let c = 0; c < cols; c++) {
       const ch = def.rows[r][c];
       walls[r].push(ch === '#');
@@ -58,9 +62,11 @@ function parseMap(def) {
         pelletCount++;
       }
       if (ch === 'P') start = { col: c, row: r };
+      if (ch === 'n') nest.push({ col: c, row: r });
+      protein[r].push(PROTEIN_KEYS[ch] || null);
       pellets[r].push(pellet);
     }
   }
   if (!start) throw new Error('Map "' + def.id + '" has no player start (P)');
-  return { id: def.id, name: def.name, cols, rows, walls, pellets, light, start, pelletCount };
+  return { id: def.id, name: def.name, cols, rows, walls, pellets, light, protein, nest, start, pelletCount };
 }

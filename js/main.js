@@ -1,5 +1,5 @@
 /* grazemaze/js/main.js
-   Game loop, state machine, input. Milestone 1: maze, player, pellets, energy, restart. */
+   Game loop, state machine, input. Milestone 2 adds ghosts, protein sources and omnivore mode. */
 (function () {
   const canvas = document.getElementById('game');
   const ctx = canvas.getContext('2d');
@@ -7,28 +7,68 @@
   const HUD_H = CONFIG.HUD_HEIGHT;
 
   const mapDef = MAP_DEFS[0];
+  const VIEW_W = canvas.width;
+  const VIEW_H = canvas.height - HUD_H;
+  const layerCache = {};
+  const cam = { x: 0, y: 0 };
+
+  function camTarget() {
+    const mw = game.map.cols * T, mh = game.map.rows * T;
+    const p = game.player;
+    return {
+      x: Math.max(0, Math.min(mw - VIEW_W, p.x - VIEW_W / 2)),
+      y: Math.max(0, Math.min(mh - VIEW_H, p.y - VIEW_H / 2))
+    };
+  }
+
+  function updateCamera(dt, snap) {
+    const t = camTarget();
+    const k = snap ? 1 : 1 - Math.exp(-8 * dt);
+    cam.x += (t.x - cam.x) * k;
+    cam.y += (t.y - cam.y) * k;
+  }
   const game = {
-    mode: 'ready',          // ready | playing | paused | starved | cleared
+    mode: 'ready',          // ready | playing | paused | starved | caught | cleared
     map: null,
     layer: null,
     pellets: null,
+    protein: null,
     remaining: 0,
     player: null,
+    ghosts: [],
+    omni: { remaining: 0, duration: 0 },
+    trophic: CONFIG.omnivore.trophicBase,
+    time: 0,
+    caughtBy: '',
     score: 0,
-    modeSince: 0
+    modeSince: 0,
+    cam: cam
   };
 
   function newAttempt() {
     game.map = parseMap(mapDef);
-    game.layer = SPRITES.buildMapLayer(game.map);
+    game.layer = layerCache[game.map.id] || (layerCache[game.map.id] = SPRITES.buildMapLayer(game.map));
     game.pellets = game.map.pellets.map(r => r.slice());
     game.remaining = game.map.pelletCount;
+    game.protein = game.map.protein.map(r => r.slice());
     game.player = new Player(game.map, CONFIG.selectedSpecies);
+    game.ghosts = GHOST_DEFS.map(def => new Ghost(def, game.map));
+    game.omni = { remaining: 0, duration: 0 };
+    game.trophic = CONFIG.omnivore.trophicBase;
+    game.time = 0;
     game.score = 0;
     game.mode = 'ready';
+    updateCamera(0, true);
   }
 
   function onArrive(col, row) {
+    const type = game.protein[row][col];
+    if (type) {
+      game.protein[row][col] = null;
+      game.omni.duration = CONFIG.protein[type].duration;
+      game.omni.remaining = game.omni.duration;
+      game.ghosts.forEach(g => { if (g.isVulnerable(game.omni)) g.reverse(); });
+    }
     if (game.pellets[row][col] >= 0) {
       game.pellets[row][col] = -1;
       game.remaining--;
@@ -49,37 +89,97 @@
   }
 
   function update(dt) {
+    updateCamera(dt, false);
     if (game.mode === 'playing') {
+      game.time += dt;
       game.player.update(dt, onArrive);
       if (game.mode !== 'playing') return;
+
+      if (game.omni.remaining > 0) game.omni.remaining = Math.max(0, game.omni.remaining - dt);
+      game.player.omnivore = game.omni.remaining > 0;
+      const o = CONFIG.omnivore;
+      if (game.player.omnivore) game.trophic = Math.min(o.trophicMax, game.trophic + o.trophicRiseRate * dt);
+      else game.trophic = Math.max(o.trophicBase, game.trophic - o.trophicFallRate * dt);
+
+      game.ghosts.forEach(g => g.update(dt, game));
+      checkContacts();
+      if (game.mode !== 'playing') return;
+
       game.player.energy -= game.player.drainRate() * dt;
       if (game.player.energy <= 0) {
         game.player.energy = 0;
         setMode('starved');
       }
-    } else if (game.mode === 'starved') {
+    } else if (game.mode === 'starved' || game.mode === 'caught') {
       if (performance.now() - game.modeSince > CONFIG.restartDelayMs) newAttempt();
+    }
+  }
+
+  function checkContacts() {
+    const p = game.player;
+    const reach = CONFIG.ghosts.contactRadius * T;
+    for (const g of game.ghosts) {
+      if (g.state !== 'active') continue;
+      if (Math.hypot(g.x - p.x, g.y - p.y) >= reach) continue;
+      if (g.isVulnerable(game.omni)) {
+        g.catch();
+        game.score += CONFIG.omnivore.catchPoints;
+      } else {
+        game.caughtBy = g.def.name;
+        setMode('caught');
+        return;
+      }
     }
   }
 
   function drawWorld() {
     ctx.save();
-    ctx.translate(0, HUD_H);
+    ctx.beginPath();
+    ctx.rect(0, HUD_H, VIEW_W, VIEW_H);
+    ctx.clip();
+    ctx.translate(-Math.round(cam.x), HUD_H - Math.round(cam.y));
     ctx.imageSmoothingEnabled = false;
     ctx.drawImage(game.layer, 0, 0, game.layer.width * CONFIG.SCALE, game.layer.height * CONFIG.SCALE);
 
-    // pellets (8x8 native, centred in the tile)
-    const pad = (T - 8 * CONFIG.SCALE) / 2;
-    for (let r = 0; r < game.map.rows; r++) {
-      for (let c = 0; c < game.map.cols; c++) {
+    // pellets and protein sources (only tiles in view)
+    const S = CONFIG.SCALE;
+    const now = performance.now() / 1000;
+    const c0 = Math.max(0, Math.floor(cam.x / T)), c1 = Math.min(game.map.cols - 1, Math.floor((cam.x + VIEW_W) / T));
+    const r0 = Math.max(0, Math.floor(cam.y / T)), r1 = Math.min(game.map.rows - 1, Math.floor((cam.y + VIEW_H) / T));
+    for (let r = r0; r <= r1; r++) {
+      for (let c = c0; c <= c1; c++) {
         const v = game.pellets[r][c];
-        if (v >= 0) ctx.drawImage(SPRITES.pellets[v], c * T + pad, r * T + pad, 8 * CONFIG.SCALE, 8 * CONFIG.SCALE);
+        if (v >= 0) {
+          const ps = SPRITES.pellets[v];
+          ctx.drawImage(ps, c * T + (T - ps.width * S) / 2, r * T + (T - ps.height * S) / 2, ps.width * S, ps.height * S);
+        }
+        const type = game.protein[r][c];
+        if (type) {
+          const sp = SPRITES.protein[type];
+          const w = sp.width * S, h = sp.height * S;
+          const n = type === 'insects' ? 3 : 1;
+          for (let k = 0; k < n; k++) {
+            const bob = Math.round(Math.sin(now * 6 + k * 2.1 + c) * 3);
+            const ox = n === 1 ? 0 : (k - 1) * 9;
+            const oy = n === 1 ? 0 : (k === 1 ? -6 : 3);
+            ctx.drawImage(sp, Math.round(c * T + (T - w) / 2 + ox), Math.round(r * T + (T - h) / 2 + oy + bob), w, h);
+          }
+        }
       }
     }
 
+    // ghosts
+    game.ghosts.forEach(g => {
+      if (!g.visible) return;
+      const vul = g.isVulnerable(game.omni);
+      const showScared = vul && !(g.isFlashing(game.omni) && Math.floor(game.time * 6) % 2 === 0);
+      const spr = SPRITES.ghost(g.def.id, Math.floor(g.animTime * 6), showScared, g.facing);
+      ctx.drawImage(spr, Math.round(g.x - T / 2), Math.round(g.y - T / 2), T, T);
+    });
+
     // player
     const p = game.player;
-    const spr = SPRITES.player(p.facing, p.animFrame, p.isLow);
+    const spr = SPRITES.player(p.facing, p.animFrame, p.isLow, p.omnivore);
     ctx.drawImage(spr, Math.round(p.x - T / 2), Math.round(p.y - T / 2), T, T);
     ctx.restore();
   }
@@ -91,12 +191,15 @@
       HUD.overlay(ctx, [
         { text: game.map.name, big: true },
         { text: 'Eat every plant before your energy runs out.' },
+        { text: 'Insects let you catch predators for a few seconds.' },
         { text: 'Arrow keys or WASD to move. P to pause.', dim: true }
       ]);
     } else if (game.mode === 'paused') {
       HUD.overlay(ctx, [{ text: 'Paused', big: true }, { text: 'Press P to resume.', dim: true }]);
-    } else if (game.mode === 'starved') {
+    } else if (game.mode === 'starved' || game.mode === 'caught') {
       HUD.overlay(ctx, [{ text: 'Out of energy', big: true }, { text: 'Restarting the ' + game.map.name + '...', dim: true }]);
+    } else if (game.mode === 'caught') {
+      HUD.overlay(ctx, [{ text: 'Caught by the ' + game.caughtBy, big: true }, { text: 'Restarting the ' + game.map.name + '...', dim: true }]);
     } else if (game.mode === 'cleared') {
       HUD.overlay(ctx, [
         { text: game.map.name + ' cleared', big: true },
@@ -128,7 +231,7 @@
       if (game.mode === 'playing') setMode('paused');
       else if (game.mode === 'paused') setMode('playing');
     } else if (e.code === 'Enter') {
-      if (game.mode === 'cleared' || game.mode === 'starved') newAttempt();
+      if (game.mode === 'cleared' || game.mode === 'starved' || game.mode === 'caught') newAttempt();
     }
   });
 

@@ -8,10 +8,25 @@ const SPRITES = (function () {
   /* ---------- palettes ---------- */
   const PAL = {
     rabbitDefault: {
-      L: '#F6F0FA', l: '#D9C8E6', m: '#B49CCB', s: '#8A6FAE',
-      d: '#4A3560', n: '#231A3A', p: '#F29AA8'
+      L: '#EEEDF3', l: '#D6D4DE', m: '#B7B5C4', s: '#9391A4',
+      o: '#6A6678', d: '#4A4560', n: '#1F1830', p: '#F4A0AE', q: '#E27A92'
+    },
+    rabbitOmni: {
+      L: '#FBEFE8', l: '#EBD3CB', m: '#D4A8A8', s: '#AC7F8C',
+      o: '#7A5260', d: '#5A3A4E', n: '#E0533A', p: '#F4A0AE', q: '#E27A92'
     },
     plant: { a: '#C4E27A', b: '#85C255', c: '#3F9457', d: '#2B4A5A' },
+    bee:    { L: '#EEEDF3', Y: '#FFF0A0', y: '#F5C742', D: '#4A3560', n: '#1F1830' },
+    egg:    { C: '#F6F0FA', c: '#D6D4DE', s: '#B49CCB', S: '#9391A4' },
+    carrion:{ r: '#C9485B', R: '#E8707F', m: '#8A2E4A', B: '#F6F0FA', b: '#D6D4DE' },
+    ghost: {
+      snake:  { H: '#B5D86A', M: '#6BB04A', S: '#3F8450', D: '#2B4A5A', a: '#F5D87A', n: '#1F1830', t: '#E0533A' },
+      fox:    { H: '#FFA23A', M: '#F26B1D', S: '#C03A2B', D: '#7A1F3D', a: '#E9DDF2', k: '#2B2040', n: '#1F1830' },
+      weasel: { H: '#E0A868', M: '#B87745', S: '#8B5238', D: '#5B3040', a: '#F2E3C6', k: '#3A2438', n: '#1F1830' },
+      hawk:   { H: '#8E7CB8', M: '#6A5A9A', S: '#473B78', D: '#2B2250', a: '#E8DDF0', b: '#F2C14E', n: '#FFF0A0' },
+      scared: { H: '#DDE9FF', M: '#A9C0F0', S: '#7F98D6', D: '#5B6FB0', a: '#EAF2FF', k: '#5B6FB0', b: '#EAF2FF', t: '#EAF2FF', n: '#2B2A5A' }
+    },
+    outline: { plant: '#2B4A5A', item: '#3A2438', ghost: '#3A2438' },
     hedge: ['#B8DB6E', '#86C257', '#4F9D52', '#2F7656', '#2A5260', '#241B3B'],
     floor: {
       sunny:   { a: '#E6DFB6', b: '#DED6A9', hi: '#F2ECCC', lo: '#CBC995' },
@@ -44,6 +59,55 @@ const SPRITES = (function () {
       }
     }
     return c;
+  }
+
+  function hexToRgb(h) {
+    return [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
+  }
+
+  /* Adds a 1 px outline around every opaque pixel. pad=1 grows the canvas by 1 px per side;
+     pad=0 draws the outline inside the existing canvas (sprite needs a transparent margin). */
+  function addOutline(src, color, pad) {
+    const w = src.width + pad * 2, h = src.height + pad * 2;
+    const out = makeCanvas(w, h);
+    const g = out.getContext('2d');
+    g.drawImage(src, pad, pad);
+    const img = g.getImageData(0, 0, w, h);
+    const d = img.data;
+    const alpha = new Uint8Array(w * h);
+    for (let i = 0; i < w * h; i++) alpha[i] = d[i * 4 + 3];
+    const rgb = hexToRgb(color);
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        if (alpha[y * w + x]) continue;
+        const near = (x > 0 && alpha[y * w + x - 1]) || (x < w - 1 && alpha[y * w + x + 1]) ||
+                     (y > 0 && alpha[(y - 1) * w + x]) || (y < h - 1 && alpha[(y + 1) * w + x]);
+        if (near) {
+          const i = (y * w + x) * 4;
+          d[i] = rgb[0]; d[i + 1] = rgb[1]; d[i + 2] = rgb[2]; d[i + 3] = 255;
+        }
+      }
+    }
+    g.putImageData(img, 0, 0);
+    return out;
+  }
+
+  function flipH(src) {
+    const out = makeCanvas(src.width, src.height);
+    const g = out.getContext('2d');
+    g.translate(src.width, 0); g.scale(-1, 1);
+    g.drawImage(src, 0, 0);
+    return out;
+  }
+
+  function checkMargin(rows, label) {
+    for (let y = 0; y < rows.length; y++) {
+      for (let x = 0; x < rows[y].length; x++) {
+        if (rows[y][x] !== '.' && (x === 0 || y === 0 || x === rows[y].length - 1 || y === rows.length - 1)) {
+          throw new Error(label + ': opaque pixel on sprite border at col ' + x + ', row ' + y);
+        }
+      }
+    }
   }
 
   const BLANK = '................';
@@ -81,75 +145,258 @@ const SPRITES = (function () {
       '..cddc..'
     ]
   ];
-  const pellets = PELLET_ROWS.map(rows => makeSprite(rows, PAL.plant, 8));
+  const pellets = PELLET_ROWS.map(rows => addOutline(makeSprite(rows, PAL.plant, 8), PAL.outline.plant, 1));
+
+  /* ---------- protein sources (8x8, outlined to 10x10) ---------- */
+  const BEE_ROWS = [
+    '..LLLL..',
+    '.LLLLLL.',
+    '.YyyDyy.',
+    'nyyDyyD.',
+    '.yyDyyD.',
+    '..yDyD..',
+    '...DD...',
+    '........'
+  ];
+  const EGG_ROWS = [
+    '...CC...',
+    '..CCCC..',
+    '.CCCsCC.',
+    '.CCCCCc.',
+    '.CsCCCc.',
+    '.CCCCcc.',
+    '..cccc..',
+    '........'
+  ];
+  const CARRION_ROWS = [
+    '..mrrm..',
+    '.mrRRrm.',
+    'mrRRRRrm',
+    'mrRRbRrm',
+    '.mrRRrmB',
+    '..mmmmBb',
+    '........',
+    '........'
+  ];
+  const protein = {
+    insects: addOutline(makeSprite(BEE_ROWS, PAL.bee, 8), PAL.outline.item, 1),
+    eggs:    addOutline(makeSprite(EGG_ROWS, PAL.egg, 8), PAL.outline.item, 1),
+    carrion: addOutline(makeSprite(CARRION_ROWS, PAL.carrion, 8), PAL.outline.item, 1)
+  };
+
+  /* ---------- ghosts (16x16, right-facing, 2-frame walk cycle) ---------- */
+  const GHOST_ART = {
+    snake: [[
+      BLANK, BLANK,
+      '........MHHHHM..',
+      '........HHHnHHt.',
+      '........MHHHHM..',
+      '.........MHHM...',
+      '.........MHM....',
+      '..MMM....MHM....',
+      '.MHHHMM..MHM....',
+      '.MHHHHHMMMHM....',
+      '..MSHHaHHHHM....',
+      '...MSSaaSSM.....',
+      '....MSSSSM......',
+      BLANK, BLANK, BLANK
+    ], [
+      BLANK, BLANK,
+      '........MHHHHM..',
+      '........HHHnHH..',
+      '........MHHHHM..',
+      '.........MHHM...',
+      '.........MHM....',
+      '.MM......MHM....',
+      '.MHHMMM..MHM....',
+      '.MHHHHHMMMHM....',
+      '..MSHHaHHHHM....',
+      '...MSSaaSSM.....',
+      '...MSSSSSM......',
+      BLANK, BLANK, BLANK
+    ]],
+    fox: [[
+      BLANK,
+      '........M..M....',
+      '.aaH....HM.HM...',
+      '.MaHH...HHHHHM..',
+      '..MH....HHHnHHk.',
+      '.MHHM..MaaaaaM..',
+      '.MHHSMMMMaaaMM..',
+      '..MHSSMMMMMMMM..',
+      '..MHSSMMMMMMaM..',
+      '...MSSMMMMMMaM..',
+      '...DSSMMMMMSaM..',
+      '....MM......MM..',
+      '....MM......MM..',
+      '....kk......kk..',
+      BLANK, BLANK
+    ], [
+      BLANK,
+      '........M..M....',
+      '.aaH....HM.HM...',
+      '.MaHH...HHHHHM..',
+      '..MH....HHHnHHk.',
+      '.MHHM..MaaaaaM..',
+      '.MHHSMMMMaaaMM..',
+      '..MHSSMMMMMMMM..',
+      '..MHSSMMMMMMaM..',
+      '...MSSMMMMMMaM..',
+      '...DSSMMMMMSaM..',
+      '...MM.......MM..',
+      '...MM........MM.',
+      '...kk........kk.',
+      BLANK, BLANK
+    ]],
+    weasel: [[
+      BLANK, BLANK, BLANK, BLANK,
+      '..........MM.M..',
+      '.MM......MHHHHM.',
+      '.MMMMMMMHHHnHHk.',
+      '.MHHMMMMMaaaaM..',
+      '.MSMMMMMMMaaaSM.',
+      '.MSSSMMMMMMaaSM.',
+      '..DSSSMMMMMSSD..',
+      '..MM......MM....',
+      '..kk......kk....',
+      BLANK, BLANK, BLANK
+    ], [
+      BLANK, BLANK, BLANK, BLANK,
+      '..........MM.M..',
+      '.MM......MHHHHM.',
+      '.MMMMMMMHHHnHHk.',
+      '.MHHMMMMMaaaaM..',
+      '.MSMMMMMMMaaaSM.',
+      '.MSSSMMMMMMaaSM.',
+      '..DSSSMMMMMSSD..',
+      '...MM......MM...',
+      '...kk......kk...',
+      BLANK, BLANK, BLANK
+    ]],
+    hawk: [[
+      BLANK,
+      '.........HHHH...',
+      '........HHHHHH..',
+      '........HHnHHbb.',
+      '........MHHHMb..',
+      '.......MMaaaMM..',
+      '......MMMaaaaM..',
+      '.....SMMMaaaaM..',
+      '...SSSMMMaaaaM..',
+      '..DSSSMMMMaaM...',
+      '..DDSSSMMMMM....',
+      '...DDSSSMMS.....',
+      '....DDSSSD......',
+      '........b.b.....',
+      BLANK, BLANK
+    ], [
+      BLANK, BLANK,
+      '.....S..HHHHHH..',
+      '.....S..HHnHHbb.',
+      '....SS..MHHHMb..',
+      '....SSMMMaaaMM..',
+      '.....SMMMaaaaM..',
+      '....DSMMMaaaaM..',
+      '...SSSMMMaaaaM..',
+      '..DSSSMMMMaaM...',
+      '..DDSSSMMMMM....',
+      '...DDSSSMMS.....',
+      '....DDSSSD......',
+      '........b..b....',
+      BLANK, BLANK
+    ]]
+  };
+  // Hawk frame B must keep its head row: row 1 is blank because the wing is raised.
+  GHOST_ART.hawk[1][1] = '.........HHHH...';
+
+  const ghostSprites = {};
+  Object.keys(GHOST_ART).forEach(id => {
+    ghostSprites[id] = { normal: { right: [], left: [] }, scared: { right: [], left: [] } };
+    GHOST_ART[id].forEach((rows, f) => {
+      if (rows.length !== N) throw new Error(id + ' frame ' + f + ' has ' + rows.length + ' rows');
+      checkMargin(rows, id + ' frame ' + f);
+      ['normal', 'scared'].forEach(kind => {
+        const pal = kind === 'normal' ? PAL.ghost[id] : Object.assign({}, PAL.ghost[id], PAL.ghost.scared);
+        const right = addOutline(makeSprite(rows, pal), PAL.outline.ghost, 0);
+        ghostSprites[id][kind].right.push(right);
+        ghostSprites[id][kind].left.push(flipH(right));
+      });
+    });
+  });
 
   /* ---------- rabbit (player) ---------- */
   const RABBIT_BODY = {
     side: [
-      '.........lL.lL..',
-      '.........lp.lp..',
-      '.........lp.lp..',
-      '.........mlllml.',
-      '........mlLLLLLl',
-      '........mLLnLLLp',
-      '.....mmmmlLLLLLl',
-      '...mmmmmmmlllLl.',
-      '..LlmmmmmmmlllL.',
-      '.LLLmmmmmmmmlLs.',
-      '.LLLlmmmmmmmmss.',
-      '..Ll.lmmmmmmss..'
+      '......oo...oo...',
+      '.....olpo..olpo.',
+      '.....olpo..olpo.',
+      '.....olqo..olqo.',
+      '......olqo.olqo.',
+      '.......ooooooo..',
+      '......olLLLLLLo.',
+      '......olLLLnLLo.',
+      '......olLLLLLpo.',
+      '...ooommmmlLLLo.',
+      '..oommmmmmmmsso.',
+      '.oLLommmmmmmsso.',
+      '.oLLosmmmmmmmso.',
+      '..oosmmmmmmmsso.'
     ],
     front: [
-      '....lL....lL....',
-      '....lp....lp....',
-      '....lp....lp....',
-      '...mllllllllm...',
-      '...mlLLLLLLlm...',
-      '...mLnLLLLnLm...',
-      '...mLLLppLLLm...',
-      '....lLLLLLLl....',
-      '...mmlLLLLlmm...',
-      '..mmmlLLLLlmmm..',
-      '..mmmmlLLlmmmm..',
-      '..mmmmmllmmmmm..'
+      '...ooo....ooo...',
+      '..olmpo..opmlo..',
+      '..olppo..opplo..',
+      '..olppo..opplo..',
+      '...olpo..oplo...',
+      '...olqo..oqlo...',
+      '....oooooooo....',
+      '...olLLLLLLlo...',
+      '...olnLLLLnlo...',
+      '...olLLppLLlo...',
+      '...oslLLLLlso...',
+      '..oosmmmmmmsoo..',
+      '..osmmllllmmso..',
+      '..osmmllllmmso..'
     ],
     back: [
-      '....lL....lL....',
-      '....lm....lm....',
-      '....lm....lm....',
-      '...mllllllllm...',
-      '...mmllllllmm...',
-      '...mllllllllm...',
-      '....mllllllm....',
-      '...mmmllllmmm...',
-      '..mmmmllllmmmm..',
-      '..mmmmmLLmmmmm..',
-      '..mmmmLLLLmmmm..',
-      '..mmmmmLLmmmmm..'
+      '...ooo....ooo...',
+      '..olmmo..ommlo..',
+      '..olmmo..ommlo..',
+      '..olmmo..ommlo..',
+      '...olmo..omlo...',
+      '...olmo..omlo...',
+      '....oooooooo....',
+      '...ollmmmmllo...',
+      '...olmmmmmmlo...',
+      '...olmmmmmmlo...',
+      '...osmmmmmmso...',
+      '..oosmmmmmmsoo..',
+      '..osmmmLLmmmso..',
+      '..osmmLLLLmmso..'
     ]
   };
 
-  /* Drooped-ear replacements for the starving frame (rows replaced from index 0). */
+  /* Folded-ear replacements for the starving frame (rows replaced from index 0). */
   const RABBIT_DROOP = {
-    side: [BLANK, BLANK, BLANK, '.......sllmlml..'],
-    front: [BLANK, BLANK, BLANK, '..lmllllllllml..', '..lmlLLLLLLlml..'],
-    back: [BLANK, BLANK, BLANK, '..lmllllllllml..', '..lmmllllllmml..']
+    side: [BLANK, BLANK, '......ooo.......', '.....olpoooo....', '.....olqolpoo...', '.......ooooooo..'],
+    front: [BLANK, BLANK, BLANK, BLANK, '..oooo....oooo..', '.opmlo....olmpo.']
   };
+  RABBIT_DROOP.back = RABBIT_DROOP.front;
 
   const LEGS_SIDE = [
-    ['....mm....mm....', '....ms....ms....', '...dds...ddss...'],
-    ['..mm.......mm...', '..ms......ms....', '.dds......dds...'],
-    ['....mm....mm....', '....dd....dd....', BLANK],
-    ['......mm..mm....', '.....ms....ms...', '....dds...dds...']
+    ['...olmo...olmo..', '...oooo...oooo..'],
+    ['..olmo.....olmo.', '..oooo.....oooo.'],
+    ['...olmo...olmo..', '...oooo...oooo..'],
+    ['....olmo..olmo..', '....oooo..oooo..']
   ];
   const LEGS_FRONT = [
-    ['...mm......mm...', '...ms......sm...', '...dd......dd...'],
-    ['...mm......mm...', '...dd......sm...', '...........dd...'],
-    ['...mm......mm...', '...ms......sm...', '...dd......dd...'],
-    ['...mm......mm...', '...ms......dd...', '...dd...........']
+    ['...olmo..omlo...', '...oooo..oooo...'],
+    ['...oooo..omlo...', '........oooo....'],
+    ['...olmo..omlo...', '...oooo..oooo...'],
+    ['...olmo..oooo...', '...oooo.........']
   ];
 
-  function put(dest, src, yOff, overwriteAll) {
+  function put(dest, src, yOff) {
     for (let i = 0; i < src.length; i++) {
       const y = i + yOff;
       if (y < 0 || y >= N) continue;
@@ -169,9 +416,8 @@ const SPRITES = (function () {
       const droop = RABBIT_DROOP[view];
       for (let i = 0; i < droop.length; i++) body[i] = droop[i];
     }
-    const bob = starving ? 1 : (frame % 2 === 1 ? -1 : 0);
-    put(rows, body, bob);
-    put(rows, (view === 'side' ? LEGS_SIDE : LEGS_FRONT)[frame], 12);
+    put(rows, body, starving ? 1 : 0);
+    put(rows, (view === 'side' ? LEGS_SIDE : LEGS_FRONT)[frame], 14);
     return rows;
   }
 
@@ -199,6 +445,7 @@ const SPRITES = (function () {
   }
 
   let playerSprites = buildPlayerSprites(PAL.rabbitDefault);
+  const omniSprites = buildPlayerSprites(PAL.rabbitOmni);
 
   /* ---------- static map layer (floor + hedges), native resolution ---------- */
   function buildMapLayer(map) {
@@ -270,8 +517,13 @@ const SPRITES = (function () {
     pellets,
     buildMapLayer,
     setPlayerPalette(p) { playerSprites = buildPlayerSprites(p); },
-    player(facing, frame, starving) {
-      return playerSprites[starving ? 'starving' : 'normal'][facing][frame % 4];
+    protein,
+    ghost(id, frame, scared, facing) {
+      return ghostSprites[id][scared ? 'scared' : 'normal'][facing === 'left' ? 'left' : 'right'][frame % 2];
+    },
+    player(facing, frame, starving, omnivore) {
+      const set = omnivore ? omniSprites : playerSprites;
+      return set[starving ? 'starving' : 'normal'][facing][frame % 4];
     }
   };
 })();
