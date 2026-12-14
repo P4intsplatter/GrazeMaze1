@@ -31,8 +31,10 @@ const SPRITES = (function () {
     floor: {
       sunny:   { a: '#E6DFB6', b: '#DED6A9', hi: '#F2ECCC', lo: '#CBC995' },
       partial: { a: '#CFD4B4', b: '#C4CBA9', hi: '#DCE1C6', lo: '#AEB993' },
-      deep:    { a: '#9FB3A2', b: '#92A79A', hi: '#B0C3B2', lo: '#7C9488' }
-    }
+      deep:    { a: '#9FB3A2', b: '#92A79A', hi: '#B0C3B2', lo: '#7C9488' },
+      den:     { a: '#BFAE96', b: '#B6A58D', hi: '#CFC0AB', lo: '#9F8F7A' }
+    },
+    wood: ['#E0B87A', '#B88A52', '#8B5E3C', '#5B3A2E']
   };
 
   /* ---------- helpers ---------- */
@@ -483,6 +485,16 @@ const SPRITES = (function () {
       if (tileHash(x, y, 5) > 0.94 && idx > 0 && idx < 4) idx = 0;
       return PAL.hedge[Math.max(0, Math.min(5, idx))];
     }
+    function gateColor(x, y, px, py) {
+      const wood = PAL.wood;
+      if (py === 3 || py === 11) return wood[2];
+      if (py === 4 || py === 12) return wood[1];
+      const m = px % 4;
+      if (m === 1) return wood[0];
+      if (m === 2) return wood[1];
+      if (m === 3) return wood[2];
+      return floorColor(x, y, 'den');
+    }
     function isRoundedCorner(c, r, px, py) {
       const up = !isWall(c, r - 1), down = !isWall(c, r + 1);
       const left = !isWall(c - 1, r), right = !isWall(c + 1, r);
@@ -498,7 +510,11 @@ const SPRITES = (function () {
         const c = Math.floor(x / N), r = Math.floor(y / N);
         const px = x % N, py = y % N;
         let color;
-        if (map.walls[r][c] && !isRoundedCorner(c, r, px, py)) {
+        if (map.door[r][c]) {
+          color = gateColor(x, y, px, py);
+        } else if (map.jail[r][c]) {
+          color = floorColor(x, y, 'den');
+        } else if (map.walls[r][c] && !isRoundedCorner(c, r, px, py)) {
           color = hedgeColor(x, y, c, r, px, py);
         } else {
           color = floorColor(x, y, map.light[r][c]);

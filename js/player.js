@@ -39,7 +39,8 @@ class Player {
   setInput(dirName) { this.next = DIRS[dirName]; }
 
   isOpen(col, row) {
-    return col >= 0 && row >= 0 && col < this.map.cols && row < this.map.rows && !this.map.walls[row][col];
+    return col >= 0 && row >= 0 && col < this.map.cols && row < this.map.rows &&
+           !this.map.walls[row][col] && !this.map.jail[row][col];
   }
 
   pickDir() {

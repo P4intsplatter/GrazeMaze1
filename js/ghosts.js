@@ -2,15 +2,16 @@
    Predators: snake (direct chaser), fox (ambusher), weasel (patroller), hawk (apex, sight hunter).
    Movement is tile-based like the player; routing uses breadth-first distance fields. */
 const GHOST_DEFS = [
-  { id: 'snake',  name: 'snake',  role: 'chaser',    apex: false, nest: 0, delay: 0 },
-  { id: 'fox',    name: 'fox',    role: 'ambusher',  apex: false, nest: 2, delay: 0 },
-  { id: 'weasel', name: 'weasel', role: 'patroller', apex: false, nest: 1, delay: 0 },
-  { id: 'hawk',   name: 'hawk',   role: 'apex',      apex: true,  nest: 1, delay: CONFIG.ghosts.apexDelay }
+  { id: 'snake',  name: 'snake',  role: 'chaser',    apex: false, nest: 9,  delay: 0 },
+  { id: 'fox',    name: 'fox',    role: 'ambusher',  apex: false, nest: 11, delay: 0 },
+  { id: 'weasel', name: 'weasel', role: 'patroller', apex: false, nest: 16, delay: 0 },
+  { id: 'hawk',   name: 'hawk',   role: 'apex',      apex: true,  nest: 24, delay: CONFIG.ghosts.apexDelay }
 ];
 
 const DIR_ORDER = [DIRS.up, DIRS.left, DIRS.down, DIRS.right];
 
-function distanceField(map, col, row) {
+/* Breadth-first distances from (col,row). Jail tiles are excluded unless allowJail is set. */
+function distanceField(map, col, row, allowJail) {
   const dist = [];
   for (let r = 0; r < map.rows; r++) dist.push(new Array(map.cols).fill(Infinity));
   const queue = [[col, row]];
@@ -21,6 +22,7 @@ function distanceField(map, col, row) {
       const nc = c + d.dx, nr = r + d.dy;
       if (nc < 0 || nr < 0 || nc >= map.cols || nr >= map.rows) return;
       if (map.walls[nr][nc] || dist[nr][nc] !== Infinity) return;
+      if (map.jail[nr][nc] && !allowJail) return;
       dist[nr][nc] = dist[r][c] + 1;
       queue.push([nc, nr]);
     });
@@ -48,6 +50,7 @@ class Ghost {
     this.facing = 'right';
     this.animTime = 0;
     this.state = this.def.delay > 0 ? 'waiting' : 'active';   // waiting | active | dead
+    this.leaving = true;    // inside the jail until it reaches the tile outside the door
     this.respawnLeft = 0;
     this.patrolIndex = this.def.nest % 4;
   }
@@ -65,6 +68,7 @@ class Ghost {
 
   /* Reverse direction immediately (used when omnivore mode starts). */
   reverse() {
+    if (this.leaving) return;
     if (this.target && this.dir) {
       const t = this.target;
       this.target = { col: this.col, row: this.row };
@@ -91,11 +95,14 @@ class Ghost {
     this.y = this.row * T + T / 2;
     this.dir = null;
     this.target = null;
+    this.leaving = true;
     this.state = 'active';
   }
 
   isOpen(col, row) {
-    return col >= 0 && row >= 0 && col < this.map.cols && row < this.map.rows && !this.map.walls[row][col];
+    if (col < 0 || row < 0 || col >= this.map.cols || row >= this.map.rows) return false;
+    if (this.map.walls[row][col]) return false;
+    return this.leaving || !this.map.jail[row][col];
   }
 
   speedTiles(game) {
@@ -125,7 +132,7 @@ class Ghost {
     let c = this.col, r = this.row;
     while (c !== p.col || r !== p.row) {
       c += dx; r += dy;
-      if (this.map.walls[r][c]) return false;
+      if (this.map.walls[r][c] || this.map.jail[r][c]) return false;
     }
     return true;
   }
@@ -164,7 +171,15 @@ class Ghost {
     if (!cands.length) return null;
 
     let best = null;
-    if (this.isVulnerable(game.omni)) {
+    if (this.leaving) {
+      const ex = this.map.exit;
+      const field = distanceField(this.map, ex.col, ex.row, true);
+      let bestScore = Infinity;
+      cands.forEach(d => {
+        const score = field[this.row + d.dy][this.col + d.dx];
+        if (score < bestScore) { bestScore = score; best = d; }
+      });
+    } else if (this.isVulnerable(game.omni)) {
       const field = distanceField(this.map, game.player.col, game.player.row);
       let bestScore = -1;
       cands.forEach(d => {
@@ -217,6 +232,7 @@ class Ghost {
         this.x = tx; this.y = ty;
         this.col = this.target.col; this.row = this.target.row;
         this.target = null;
+        if (this.leaving && this.col === this.map.exit.col && this.row === this.map.exit.row) this.leaving = false;
       }
     }
   }
