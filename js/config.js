@@ -53,12 +53,32 @@ const CONFIG = {
     carrion: { duration: 10 }
   },
 
+  ecology: {
+    carcassFreshTime: 5,       // seconds the carcass is fresh carrion
+    carrionExtend: 3,          // seconds added to omnivore mode by fresh carrion
+    carrionPoints: 1,
+    carcassSwarmTime: 15,      // swarm works this long before plants begin to grow
+    wasteSwarmTime: 10,
+    wasteDelay: 4,             // seconds from catching a ghost to pooping
+    carcassRadius: 3,          // path distance in tiles
+    wasteRadius: 2,
+    carcassFillTime: 30,       // seconds to fill a patch at sunny speed
+    wasteFillTime: 15,
+    plantGrowTime: 6,          // seconds for one plant to go from sprout to full at sunny speed
+    maxPatches: 6,             // soft limit on active decomposer patches
+    clearRequiresRegrown: false
+  },
+
+  light: { sunny: 1.0, partial: 0.6, deep: 0.3 },   // regrowth speed multipliers
+
   species: {
     vole:   { name: 'Vole',   speed: 1.05, capacity: 70,  drain: 2 },
     rabbit: { name: 'Rabbit', speed: 1.00, capacity: 100, drain: 2 },
     deer:   { name: 'Deer',   speed: 0.90, capacity: 140, drain: 2 }
   },
   selectedSpecies: 'rabbit',
+  selectedCoat: 'gray',
+  speciesDefaultCoat: { vole: 'charcoal', rabbit: 'gray', deer: 'cream' },
 
   restartDelayMs: 900
 };

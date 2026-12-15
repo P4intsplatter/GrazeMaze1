@@ -7,13 +7,11 @@ const SPRITES = (function () {
 
   /* ---------- palettes ---------- */
   const PAL = {
-    rabbitDefault: {
-      L: '#EEEDF3', l: '#D6D4DE', m: '#B7B5C4', s: '#9391A4',
-      o: '#6A6678', d: '#4A4560', n: '#1F1830', p: '#F4A0AE', q: '#E27A92'
-    },
-    rabbitOmni: {
-      L: '#FBEFE8', l: '#EBD3CB', m: '#D4A8A8', s: '#AC7F8C',
-      o: '#7A5260', d: '#5A3A4E', n: '#E0533A', p: '#F4A0AE', q: '#E27A92'
+    coats: {
+      gray:     { L: '#EEEDF3', l: '#D6D4DE', m: '#B7B5C4', s: '#9391A4', o: '#6A6678', d: '#4A4560', n: '#1F1830', p: '#F4A0AE', q: '#E27A92' },
+      cream:    { L: '#FFF8EA', l: '#EBDCBC', m: '#CDB285', s: '#A88B62', o: '#5C4733', d: '#43352A', n: '#1F1830', p: '#F4A0AE', q: '#E27A92' },
+      charcoal: { L: '#B9B6C6', l: '#9A97A8', m: '#6E6B7C', s: '#53505F', o: '#2A2736', d: '#201D2C', n: '#FFE9A0', p: '#E58AA0', q: '#C96A84' },
+      lilac:    { L: '#F3E9FB', l: '#DCC6F0', m: '#B58FDC', s: '#8C68B8', o: '#5E4288', d: '#3F2B66', n: '#1F1830', p: '#F4A0AE', q: '#E27A92' }
     },
     plant: { a: '#C4E27A', b: '#85C255', c: '#3F9457', d: '#2B4A5A' },
     bee:    { L: '#EEEDF3', Y: '#FFF0A0', y: '#F5C742', D: '#4A3560', n: '#1F1830' },
@@ -25,6 +23,12 @@ const SPRITES = (function () {
       weasel: { H: '#E0A868', M: '#B87745', S: '#8B5238', D: '#5B3040', a: '#F2E3C6', k: '#3A2438', n: '#1F1830' },
       hawk:   { H: '#8E7CB8', M: '#6A5A9A', S: '#473B78', D: '#2B2250', a: '#E8DDF0', b: '#F2C14E', n: '#FFF0A0' },
       scared: { H: '#DDE9FF', M: '#A9C0F0', S: '#7F98D6', D: '#5B6FB0', a: '#EAF2FF', k: '#5B6FB0', b: '#EAF2FF', t: '#EAF2FF', n: '#2B2A5A' }
+    },
+    decomp: {
+      beetle: { b: '#3B2A5C', B: '#6A4FA0', h: '#B9A3E8', n: '#1F1830', l: '#1F1830' },
+      fly: { L: '#EEEDF3', f: '#3B3A5C' },
+      mushroom: { r: '#D9573F', L: '#FFF0E6', s: '#F2E3C6' },
+      waste: { W: '#B88A52', w: '#8B5E3C', v: '#5B3A2E' }
     },
     outline: { plant: '#2B4A5A', item: '#3A2438', ghost: '#3A2438' },
     hedge: ['#B8DB6E', '#86C257', '#4F9D52', '#2F7656', '#2A5260', '#241B3B'],
@@ -326,6 +330,88 @@ const SPRITES = (function () {
     });
   });
 
+  /* ---------- regrowth stages, waste, decomposers ---------- */
+  const PLANT_STAGE_ROWS = [
+    [ // stage 0: sprout
+      '........',
+      '........',
+      '........',
+      '..ab.ba.',
+      '...bcb..',
+      '....c...',
+      '....d...',
+      '........'
+    ],
+    [ // stage 1: seedling
+      '........',
+      '...a.a..',
+      '..abbab.',
+      '..bbcbb.',
+      '...bcb..',
+      '....c...',
+      '....d...',
+      '........'
+    ]
+  ];
+  const plantStages = PLANT_STAGE_ROWS.map(rows => addOutline(makeSprite(rows, PAL.plant, 8), PAL.outline.plant, 1));
+
+  const WASTE_ROWS = [
+    '........',
+    '....W...',
+    '...WwW..',
+    '..WwwwW.',
+    '.WwwwwwW',
+    'wwwwwwww',
+    '.vvvvvv.',
+    '........'
+  ];
+  const wasteSprite = addOutline(makeSprite(WASTE_ROWS, PAL.decomp.waste, 8), PAL.outline.item, 1);
+
+  const BEETLE_ROWS = [
+    ['..n..n..', '..bbbb..', 'lbbBBbbl', '.bBhBBb.', 'lbBBhBbl', '.bBBBBb.', '..bbbb..', '........'],
+    ['..n..n..', '..bbbb..', '.bbBBbb.', 'lbBhBBbl', '.bBBhBb.', 'lbBBBBbl', '..bbbb..', '........']
+  ];
+  const FLY_ROWS = [
+    ['........', '.LL..LL.', 'LLLffLLL', '..ffff..', '...ff...', '........', '........', '........'],
+    ['........', '........', '..L..L..', '.LLffLL.', '..ffff..', '...ff...', '........', '........']
+  ];
+  const MUSHROOM_ROWS = [
+    '..rrrr..',
+    '.rLrrLr.',
+    'rrrrrrrr',
+    '...ss...',
+    '...ss...',
+    '..ssss..',
+    '........',
+    '........'
+  ];
+  const beetles = BEETLE_ROWS.map(r => addOutline(makeSprite(r, PAL.decomp.beetle, 8), PAL.outline.item, 1));
+  const flies = FLY_ROWS.map(r => addOutline(makeSprite(r, PAL.decomp.fly, 8), PAL.outline.item, 1));
+  const mushroom = addOutline(makeSprite(MUSHROOM_ROWS, PAL.decomp.mushroom, 8), PAL.outline.item, 1);
+
+  /* Carcass: the ghost's own sprite, flipped upside down and drained of colour. */
+  function makeCarcass(src) {
+    const w = src.width, h = src.height;
+    const out = makeCanvas(w, h);
+    const g = out.getContext('2d');
+    g.translate(0, h); g.scale(1, -1);
+    g.drawImage(src, 0, 0);
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    const img = g.getImageData(0, 0, w, h);
+    const d = img.data;
+    for (let i = 0; i < d.length; i += 4) {
+      if (!d[i + 3]) continue;
+      const L = 0.3 * d[i] + 0.59 * d[i + 1] + 0.11 * d[i + 2];
+      d[i]     = d[i] * 0.35 + L * 0.65 * 0.95;
+      d[i + 1] = d[i + 1] * 0.35 + L * 0.65 * 0.90;
+      d[i + 2] = d[i + 2] * 0.35 + L * 0.65 * 1.05;
+    }
+    g.putImageData(img, 0, 0);
+    return out;
+  }
+  const carcassSprites = {};
+  Object.keys(ghostSprites).forEach(id => { carcassSprites[id] = makeCarcass(ghostSprites[id].normal.right[0]); });
+
   /* ---------- rabbit (player) ---------- */
   const RABBIT_BODY = {
     side: [
@@ -411,15 +497,130 @@ const SPRITES = (function () {
     }
   }
 
-  function composeRabbit(view, frame, starving) {
+  /* ----- vole: small and round, short ears, no long neck ----- */
+  const VOLE_BODY = {
+    side: [
+      '........oo.oo...',
+      '.......olpolpo..',
+      '.......olLLLLLo.',
+      '.......oLLnLLLpo',
+      '.....oooollLLLLo',
+      '...ooommmmllLLo.',
+      '..oommmmmmmmsso.',
+      'oolmmmmmmmmmsso.',
+      '..oommmmmmmmsso.',
+      '...oosmmmmmssoo.'
+    ],
+    front: [
+      BLANK,
+      '....oo....oo....',
+      '...olpo..oplo...',
+      '...oLLLLLLLLo...',
+      '...oLnLLLLnLo...',
+      '...oLLLppLLLo...',
+      '..ooslLLLLlsoo..',
+      '..omsmmmmmmsmo..',
+      '..omsmmllmmsmo..',
+      '...ooommmmooo...'
+    ],
+    back: [
+      BLANK,
+      '....oo....oo....',
+      '...olmo..omlo...',
+      '...omllllllmo...',
+      '...omllllllmo...',
+      '..oomllllllmoo..',
+      '..omsmmmmmmsmo..',
+      '..omsmmmLLmsmo..',
+      '..omsmmmmmmsmo..',
+      '...ooommmmooo...'
+    ]
+  };
+  const VOLE_DROOP = { side: [BLANK, BLANK], front: [BLANK, BLANK, BLANK], back: [BLANK, BLANK, BLANK] };
+  const VOLE_LEGS_SIDE = [
+    ['...omo....omo...', '...ooo....ooo...'],
+    ['..omo.....omo...', '..ooo.....ooo...'],
+    ['...omo....omo...', '...ooo....ooo...'],
+    ['....omo..omo....', '....ooo..ooo....']
+  ];
+  const VOLE_LEGS_FRONT = [
+    ['...omo....omo...', '...ooo....ooo...'],
+    ['...omo....omo...', '..........ooo...'],
+    ['...omo....omo...', '...ooo....ooo...'],
+    ['...omo....omo...', '...ooo..........']
+  ];
+
+  /* ----- deer: tall, long legs, antlers, white tail ----- */
+  const DEER_BODY = {
+    side: [
+      '.........o.oo.o.',
+      '..........o..o..',
+      '..........ooooo.',
+      '.......ooommLLLo',
+      '........ommnLLLp',
+      '.........ommLLLo',
+      '........ommmmoo.',
+      '..oooooommmmmo..',
+      '.oLoommmmmmmmmo.',
+      '.oLommmmmmmmmlo.',
+      '..oosllllllssso.'
+    ],
+    front: [
+      '...o.o....o.o...',
+      '....o......o....',
+      '....oo....oo....',
+      '..oolooooooloo..',
+      '..omlmmmmmmlmo..',
+      '...ommnmmnmmo...',
+      '....omLLLLmo....',
+      '.....oLppLo.....',
+      '......oLLo......',
+      '....ommmmmmo....',
+      '...ommlllmmmo...'
+    ],
+    back: [
+      '...o.o....o.o...',
+      '....o......o....',
+      '....oo....oo....',
+      '..oolooooooloo..',
+      '..omlmmmmmmlmo..',
+      '...ommmmmmmmo...',
+      '....ommmmmmo....',
+      '.....ommmmo.....',
+      '......ommo......',
+      '....ommmmmmo....',
+      '...ommmLLmmmo...'
+    ]
+  };
+  const DEER_DROOP = { side: [BLANK, BLANK, BLANK], front: [BLANK, BLANK, BLANK], back: [BLANK, BLANK, BLANK] };
+  const DEER_LEGS_SIDE = [
+    ['..omo......omo..', '..omo......omo..', '..omo......omo..', '..odo......odo..'],
+    ['..omo.......omo.', '.omo.........omo', '.omo.........omo', '.odo.........odo'],
+    ['..omo......omo..', '..omo......omo..', '..omo......omo..', '..odo......odo..'],
+    ['...omo....omo...', '....omo..omo....', '....omo..omo....', '....odo..odo....']
+  ];
+  const DEER_LEGS_FRONT = [
+    ['...omo....omo...', '...omo....omo...', '...omo....omo...', '...odo....odo...'],
+    ['...omo....omo...', '...omo....omo...', '..........omo...', '..........odo...'],
+    ['...omo....omo...', '...omo....omo...', '...omo....omo...', '...odo....odo...'],
+    ['...omo....omo...', '...omo....omo...', '...omo..........', '...odo..........']
+  ];
+
+  const SPECIES_ART = {
+    rabbit: { body: RABBIT_BODY, droop: RABBIT_DROOP, legsSide: LEGS_SIDE, legsFront: LEGS_FRONT, yOff: 0, legY: 14 },
+    vole:   { body: VOLE_BODY,   droop: VOLE_DROOP,   legsSide: VOLE_LEGS_SIDE, legsFront: VOLE_LEGS_FRONT, yOff: 4, legY: 14 },
+    deer:   { body: DEER_BODY,   droop: DEER_DROOP,   legsSide: DEER_LEGS_SIDE, legsFront: DEER_LEGS_FRONT, yOff: 0, legY: 11 }
+  };
+
+  function composeSpecies(art, view, frame, starving) {
     const rows = Array(N).fill(BLANK);
-    const body = RABBIT_BODY[view].slice();
+    const body = art.body[view].slice();
     if (starving) {
-      const droop = RABBIT_DROOP[view];
+      const droop = art.droop[view];
       for (let i = 0; i < droop.length; i++) body[i] = droop[i];
     }
-    put(rows, body, starving ? 1 : 0);
-    put(rows, (view === 'side' ? LEGS_SIDE : LEGS_FRONT)[frame], 14);
+    put(rows, body, art.yOff + (starving ? 1 : 0));
+    put(rows, (view === 'side' ? art.legsSide : art.legsFront)[frame], art.legY);
     return rows;
   }
 
@@ -427,7 +628,21 @@ const SPRITES = (function () {
     return rows.map(r => r.split('').reverse().join(''));
   }
 
-  function buildPlayerSprites(palette) {
+  function mixColor(a, b, t) {
+    const A = hexToRgb(a), B = hexToRgb(b);
+    return '#' + A.map((v, i) => Math.round(v + (B[i] - v) * t).toString(16).padStart(2, '0')).join('');
+  }
+
+  /* Omnivore mode: the same coat pulled toward rose, with red eyes. */
+  function omniPalette(p) {
+    const out = Object.assign({}, p);
+    ['L', 'l', 'm', 's', 'o', 'd'].forEach(k => { out[k] = mixColor(p[k], '#E8A0A8', 0.38); });
+    out.n = '#E0533A';
+    return out;
+  }
+
+  function buildPlayerSprites(speciesKey, palette) {
+    const art = SPECIES_ART[speciesKey];
     const out = { normal: {}, starving: {} };
     ['normal', 'starving'].forEach(kind => {
       const starving = kind === 'starving';
@@ -435,10 +650,10 @@ const SPRITES = (function () {
         out[kind][facing] = [];
         for (let f = 0; f < 4; f++) {
           let rows;
-          if (facing === 'right') rows = composeRabbit('side', f, starving);
-          else if (facing === 'left') rows = mirror(composeRabbit('side', f, starving));
-          else if (facing === 'up') rows = composeRabbit('back', f, starving);
-          else rows = composeRabbit('front', f, starving);
+          if (facing === 'right') rows = composeSpecies(art, 'side', f, starving);
+          else if (facing === 'left') rows = mirror(composeSpecies(art, 'side', f, starving));
+          else if (facing === 'up') rows = composeSpecies(art, 'back', f, starving);
+          else rows = composeSpecies(art, 'front', f, starving);
           out[kind][facing].push(makeSprite(rows, palette));
         }
       });
@@ -446,8 +661,21 @@ const SPRITES = (function () {
     return out;
   }
 
-  let playerSprites = buildPlayerSprites(PAL.rabbitDefault);
-  const omniSprites = buildPlayerSprites(PAL.rabbitOmni);
+  /* Sprite sets are built on demand per species + coat and cached. */
+  const lookCache = {};
+  function getLook(speciesKey, coatKey) {
+    const key = speciesKey + '|' + coatKey;
+    if (!lookCache[key]) {
+      const pal = PAL.coats[coatKey];
+      lookCache[key] = {
+        normal: buildPlayerSprites(speciesKey, pal),
+        omni: buildPlayerSprites(speciesKey, omniPalette(pal))
+      };
+    }
+    return lookCache[key];
+  }
+  let currentLook = { species: CONFIG.selectedSpecies, coat: CONFIG.selectedCoat };
+  Object.keys(SPECIES_ART).forEach(sp => Object.keys(PAL.coats).forEach(c => getLook(sp, c)));   // fail fast on bad art
 
   /* ---------- static map layer (floor + hedges), native resolution ---------- */
   function buildMapLayer(map) {
@@ -470,6 +698,16 @@ const SPRITES = (function () {
       if (n > 0.965) return f.hi;
       if (n < 0.04) return f.lo;
       return tileHash(Math.floor(x / 4), Math.floor(y / 4), 3) < 0.5 ? f.a : f.b;
+    }
+    function mixHex(a, b, t) {
+      const A = hexToRgb(a), B = hexToRgb(b);
+      const m = A.map((v, i) => Math.round(v + (B[i] - v) * t));
+      return '#' + m.map(v => v.toString(16).padStart(2, '0')).join('');
+    }
+    function shadeHedge(color, light) {
+      if (light === 'partial') return mixHex(color, '#3A5878', 0.22);
+      if (light === 'deep') return mixHex(color, '#2A3F5A', 0.45);
+      return color;
     }
     function hedgeColor(x, y, c, r, px, py) {
       const up = !isWall(c, r - 1), down = !isWall(c, r + 1);
@@ -515,7 +753,7 @@ const SPRITES = (function () {
         } else if (map.jail[r][c]) {
           color = floorColor(x, y, 'den');
         } else if (map.walls[r][c] && !isRoundedCorner(c, r, px, py)) {
-          color = hedgeColor(x, y, c, r, px, py);
+          color = shadeHedge(hedgeColor(x, y, c, r, px, py), map.light[r][c]);
         } else {
           color = floorColor(x, y, map.light[r][c]);
         }
@@ -532,13 +770,25 @@ const SPRITES = (function () {
     PAL,
     pellets,
     buildMapLayer,
-    setPlayerPalette(p) { playerSprites = buildPlayerSprites(p); },
+    coats: Object.keys(PAL.coats),
+    coatColor(coat) { return PAL.coats[coat].m; },
+    setPlayerLook(speciesKey, coatKey) { currentLook = { species: speciesKey, coat: coatKey }; },
+    preview(speciesKey, coatKey, facing, frame) {
+      return getLook(speciesKey, coatKey).normal.normal[facing][frame % 4];
+    },
     protein,
+    plantStages,
+    waste: wasteSprite,
+    beetles,
+    flies,
+    mushroom,
+    carcass(id) { return carcassSprites[id]; },
     ghost(id, frame, scared, facing) {
       return ghostSprites[id][scared ? 'scared' : 'normal'][facing === 'left' ? 'left' : 'right'][frame % 2];
     },
     player(facing, frame, starving, omnivore) {
-      const set = omnivore ? omniSprites : playerSprites;
+      const look = getLook(currentLook.species, currentLook.coat);
+      const set = omnivore ? look.omni : look.normal;
       return set[starving ? 'starving' : 'normal'][facing][frame % 4];
     }
   };

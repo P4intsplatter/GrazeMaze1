@@ -49,7 +49,8 @@ class Ghost {
     this.target = null;
     this.facing = 'right';
     this.animTime = 0;
-    this.state = this.def.delay > 0 ? 'waiting' : 'active';   // waiting | active | dead
+    this.delay = (this.def.apex && this.map.apexDelay != null) ? this.map.apexDelay : this.def.delay;
+    this.state = this.delay > 0 ? 'waiting' : 'active';   // waiting | active | dead
     this.leaving = true;    // inside the jail until it reaches the tile outside the door
     this.respawnLeft = 0;
     this.patrolIndex = this.def.nest % 4;
@@ -201,7 +202,7 @@ class Ghost {
   update(dt, game) {
     const T = CONFIG.TILE;
     if (this.state === 'waiting') {
-      if (game.time >= this.def.delay) this.state = 'active';
+      if (game.time >= this.delay) this.state = 'active';
       return;
     }
     if (this.state === 'dead') {
