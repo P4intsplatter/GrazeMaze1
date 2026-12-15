@@ -232,6 +232,7 @@
       HUD.drawSelect(ctx, game.sel, performance.now() / 1000);
       return;
     }
+    HUD.clearButton();
     drawWorld();
     HUD.draw(ctx, game);
     if (game.mode === 'ready') {
@@ -239,10 +240,10 @@
         { text: 'Map ' + (game.mapIndex + 1) + ': ' + game.map.name, big: true },
         { text: 'Eat every plant before your energy runs out.' },
         { text: 'Insects, eggs and carrion let you catch predators.' },
-        { text: 'Arrow keys or WASD to move. P to pause. C to change animal.', dim: true }
-      ]);
+        { text: 'Arrow keys or WASD to move. P to pause.', dim: true }
+      ], 'Quit to main menu (Q)');
     } else if (game.mode === 'paused') {
-      HUD.overlay(ctx, [{ text: 'Paused', big: true }, { text: 'Press P to resume.', dim: true }]);
+      HUD.overlay(ctx, [{ text: 'Paused', big: true }, { text: 'Press P to resume.', dim: true }], 'Quit to main menu (Q)');
     } else if (game.mode === 'starved') {
       HUD.overlay(ctx, [{ text: 'Out of energy', big: true }, { text: 'Restarting the ' + game.map.name + '...', dim: true }]);
     } else if (game.mode === 'caught') {
@@ -288,6 +289,34 @@
     newAttempt();
   }
 
+  function quitToMenu() {
+    if (game.mode !== 'ready' && game.mode !== 'paused') return;
+    game.baseScore = 0;
+    game.sel.mapIndex = game.mapIndex;
+    HUD.setHover(false);
+    canvas.style.cursor = 'default';
+    setMode('select');
+  }
+
+  function canvasPoint(e) {
+    const r = canvas.getBoundingClientRect();
+    return { x: (e.clientX - r.left) * canvas.width / r.width, y: (e.clientY - r.top) * canvas.height / r.height };
+  }
+  function overButton(e) {
+    const b = HUD.getButton();
+    if (!b) return false;
+    const p = canvasPoint(e);
+    return p.x >= b.x && p.x <= b.x + b.w && p.y >= b.y && p.y <= b.y + b.h;
+  }
+  canvas.addEventListener('mousemove', function (e) {
+    const over = overButton(e);
+    HUD.setHover(over);
+    canvas.style.cursor = over ? 'pointer' : 'default';
+  });
+  canvas.addEventListener('click', function (e) {
+    if (overButton(e)) quitToMenu();
+  });
+
   window.addEventListener('keydown', function (e) {
     const dir = KEYS[e.code];
 
@@ -320,8 +349,8 @@
     if (e.code === 'KeyP' || e.code === 'Escape') {
       if (game.mode === 'playing') setMode('paused');
       else if (game.mode === 'paused') setMode('playing');
-    } else if (e.code === 'KeyC') {
-      if (game.mode === 'ready') { game.sel.mapIndex = game.mapIndex; setMode('select'); }
+    } else if (e.code === 'KeyQ' || e.code === 'KeyC') {
+      quitToMenu();
     } else if (e.code === 'Enter') {
       if (game.mode === 'starved' || game.mode === 'caught') {
         newAttempt();

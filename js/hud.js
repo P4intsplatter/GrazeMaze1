@@ -201,10 +201,16 @@ const HUD = (function () {
     drawMinimap(ctx, game, W - 24 - base.width - 4, Math.round((H - base.height) / 2));
   }
 
-  function overlay(ctx, lines) {
+  let buttonRect = null;
+  let hover = false;
+
+  /* lines: [{text, big?, dim?}]. buttonLabel (optional) adds a clickable button under the box. */
+  function overlay(ctx, lines, buttonLabel) {
     const W = ctx.canvas.width, H = ctx.canvas.height;
     const boxW = 620, boxH = 40 + lines.length * 40;
-    const x = (W - boxW) / 2, y = CONFIG.HUD_HEIGHT + (H - CONFIG.HUD_HEIGHT - boxH) / 2;
+    const viewH = H - CONFIG.HUD_HEIGHT;
+    const gap = buttonLabel ? 62 : 0;
+    const x = (W - boxW) / 2, y = CONFIG.HUD_HEIGHT + (viewH - boxH - gap) / 2;
     ctx.fillStyle = 'rgba(42, 33, 64, 0.92)';
     ctx.fillRect(x, y, boxW, boxH);
     ctx.textAlign = 'center';
@@ -214,7 +220,25 @@ const HUD = (function () {
       ctx.font = (ln.big ? 'bold 30px ' : '20px ') + FONT;
       ctx.fillText(ln.text, W / 2, y + 40 + i * 40);
     });
+
+    buttonRect = null;
+    if (buttonLabel) {
+      const bw = 360, bh = 46, bx = (W - bw) / 2, by = y + boxH + 16;
+      ctx.fillStyle = hover ? '#6A58A0' : '#4A3C6E';
+      ctx.fillRect(bx, by, bw, bh);
+      ctx.strokeStyle = hover ? '#F2C14E' : COL.textDim;
+      ctx.lineWidth = 3;
+      ctx.strokeRect(bx + 1.5, by + 1.5, bw - 3, bh - 3);
+      ctx.fillStyle = COL.text;
+      ctx.font = 'bold 20px ' + FONT;
+      ctx.fillText(buttonLabel, W / 2, by + bh / 2 + 1);
+      buttonRect = { x: bx, y: by, w: bw, h: bh };
+    }
   }
+
+  function clearButton() { buttonRect = null; }
+  function getButton() { return buttonRect; }
+  function setHover(v) { hover = v; }
 
   const SPECIES_ORDER = ['vole', 'rabbit', 'deer'];
   const SPECIES_NOTE = { vole: 'Quick, but small reserves.', rabbit: 'The all-rounder.', deer: 'Big reserves, slower.' };
@@ -257,7 +281,7 @@ const HUD = (function () {
       ctx.font = '18px ' + FONT;
       ctx.fillText('Speed ' + Math.round(sp.speed * 100) + '%', x + cw / 2, y0 + 216);
       ctx.fillText('Energy ' + sp.capacity, x + cw / 2, y0 + 244);
-      ctx.fillText('Drain ' + sp.drain + ' per second', x + cw / 2, y0 + 272);
+      ctx.fillText('Drain ' + (Math.round(sp.drain * CONFIG.energy.drainMultiplier * 10) / 10) + ' per second', x + cw / 2, y0 + 272);
       ctx.fillStyle = COL.textDim;
       ctx.font = 'italic 16px ' + FONT;
       ctx.fillText(SPECIES_NOTE[key], x + cw / 2, y0 + 308);
@@ -296,5 +320,5 @@ const HUD = (function () {
     ctx.fillText('Left / Right: animal     Up / Down: color     M: map     Enter: start', W / 2, 770);
   }
 
-  return { draw, overlay, drawSelect };
+  return { draw, overlay, drawSelect, clearButton, getButton, setHover };
 })();

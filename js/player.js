@@ -101,7 +101,7 @@ class Player {
 
   /* Energy drain per second (Design Doc Section 4). */
   drainRate() {
-    const base = this.species.drain + (this.omnivore ? CONFIG.omnivore.extraDrain : 0);
+    const base = (this.species.drain + (this.omnivore ? CONFIG.omnivore.extraDrain : 0)) * CONFIG.energy.drainMultiplier;
     return this.moved ? base : base * CONFIG.energy.restDrainFactor;
   }
 

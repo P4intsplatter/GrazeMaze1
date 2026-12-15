@@ -9,6 +9,7 @@ const CONFIG = {
   energy: {
     start: 60,
     drainMoving: 2,        // units per second
+    drainMultiplier: 1.5,  // global dial: 1.5 = energy drains 50% faster than the base rates
     restDrainFactor: 0.5,  // resting costs half
     pellet: 1.5,
     lowThreshold: 0.20,    // sprite slows and droops below 20%
